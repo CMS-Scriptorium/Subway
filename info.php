@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * @package         Subway
- * @version         0.1.1
+ * @version         0.1.2
  * @authors         Kant (Aldus)
  * @license         CC BY-SA 4.0
  * @license_terms   https://creativecommons.org/licenses/by-sa/4.0/
@@ -15,9 +15,9 @@ declare(strict_types=1);
 $module_directory   = 'Subway';
 $module_name        = 'Subway';
 $module_function    = 'tool, initialize, preinit';
-$module_version     = '0.1.1';
+$module_version     = '0.1.2';
 $module_status      = 'alpha';
-$module_platform    = '1.6.8';
+$module_platform    = '1.6.11';
 $module_author      = 'Kant (Aldus)';
 $module_license     = 'CC BY-SA 4.0';
 $module_description = 'Nothing more and nothing less than a private study for WBCE and some additional code.';
