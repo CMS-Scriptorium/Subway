@@ -5,19 +5,22 @@ for additional code for [WBCE][1].
 
 ### Requirements
 - PHP >= 8.4.1
-- [WBCE][1] >= 1.6.4
+- [WBCE][1] >= 1.6.8
 - Twig >= 3.14.x
 
+### License
+[CC BY-SA 4.0][3]
+
 #### Sub-Class ReadMe
-- [x] [ArrayStep](/doc/README_ArrayStep.md)  
+- [X] [ArrayStep](/doc/README_ArrayStep.md)  
 - [ ] *Date*  
 - [ ] *Pages*
 - [ ] *Request*  
 - [ ] *System*
 - [ ] *sql/Database*
 - [ ] *tools/Data*
-- [x] [hash/RandomString](/doc/README_RandomString.md)
-- [x] [template/TwigBox](/doc/README_TwigBox.md) !
+- [X] [hash/RandomString](/doc/README_RandomString.md)
+- [X] [template/TwigBox](/doc/README_TwigBox.md) !
 
 #### Examples
 - code2
@@ -168,7 +171,8 @@ if ($stepper->setMode(ArrayStep::MODE_RANDOM)) {
 ```
 
 ---
-11.2026 Aldus
+12.2026 Aldus
 
 [1]: https://wbce.org/de/wbce/
 [2]: https://forum.wbce.org/search.php?action=show_recent
+[3]: https://creativecommons.org/licenses/by-sa/4.0/
