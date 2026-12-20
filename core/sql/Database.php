@@ -18,227 +18,186 @@ use Exception;
 use InvalidArgumentException;
 use const TABLE_PREFIX;
 
-/**
- * Keep in mind that we can only use static methods/properties here!
- *
- */
 class Database
 {
     public const string DO_UPDATE = "update";
     public const string DO_INSERT = "insert";
     
-    /**
-     * Singleton instance of the class.
-     *
-     * @var object
-     */
+    /** @var object|null */
     public static ?object $instance = null;
 
     protected const string STR_EXCEPTION = "EXCEPTION: %s";
     protected const string STR_STATEMENT = "STATEMENT: %s";
     
-    public static function getInstance()
+    /**
+     * Get or initialize the singleton database instance.
+     */
+    public static function getInstance(): object
     {
-        if (null === static::$instance)
-        {
-            // Using WBCE-database here!
-            static::$instance = $GLOBALS['database'];
-        }
-        return static::$instance;
+        return static::$instance ??= $GLOBALS['database'];
     }
 
     /**
-     *  Public "shortcut" for executing a single mySql-query.
-     *
-     *  @param    string  $aQuery    A valid mySQL query.
-     *  @param    bool    $bFetch    Fetching the result - default is false.
-     *  @param    array   $aStorage  A storage array for the fetched results. Pass by reference!
-     *  @param    bool    $bFetchAll Try to get all entries. Default is true.
-     *
-     *  @return   int     If success number of affected rows.
-     *
-     *  @example
-     *      $results_array = [];
-     *      Subway\core\sql\Database::execute_query(
-     *          "SELECT * from `{TP}pages` WHERE page_id = " . $page_id . " ",
-     *          true,
-     *          $results_array,
-     *          false
-     *      );
-     *
+     * Execute a single MySQL query.
      */
     public static function executeQuery(
-        string  $aQuery     = "",
-        bool    $bFetch     = false,
-        array   &$aStorage  = [],
-        bool    $bFetchAll  = true
-    ): int
-    {
-        if (is_null(self::$instance))
-        {
-            self::getInstance();
-        }
-
+        string $aQuery = "",
+        bool $bFetch = false,
+        array &$aStorage = [],
+        bool $bFetchAll = true
+    ): int {
+        $instance = self::getInstance();
         self::handleTableprefix($aQuery);
 
-        $oTempHandle = self::$instance->db_handle;
-        
         try {
-            $oStatement = $oTempHandle->prepare($aQuery);
+            $statement = $instance->db_handle->prepare($aQuery);
+            $statement->execute();
+            $result = $statement->get_result();
 
-            $oStatement->execute();
-
-            $oResult = $oStatement->get_result();
-
-            if (!$oResult)
-            {
+            if (!$result) {
                 return -1;
             }
             
-            if (($oResult->num_rows > 0) && (true === $bFetch))
-            {
-                $aStorage = (true === $bFetchAll)
-                    ? $oResult->fetch_all(MYSQLI_ASSOC)
-                    : $oResult->fetch_assoc()
-                    ;
+            if ($bFetch && $result->num_rows > 0) {
+                $aStorage = $bFetchAll
+                    ? $result->fetch_all(MYSQLI_ASSOC)
+                    : $result->fetch_assoc();
             }
 
-            return $oResult->num_rows;
+            return $result->num_rows;
         } catch(Exception $error) {
-            trigger_error(sprintf(self::STR_EXCEPTION . " [1]", $error->getMessage()));
-            trigger_error(sprintf(self::STR_EXCEPTION, mysqli_error($oTempHandle)));
-            trigger_error(sprintf(self::STR_STATEMENT, preg_replace('/\s+/', ' ', $aQuery)));
-            self::$instance->set_error(sprintf(self::STR_EXCEPTION, mysqli_error($oTempHandle)));
+            self::logError($error->getMessage(), $aQuery, $instance->db_handle, "[1]");
             return -1;
         }
     }
 
     /**
-     *  Performs a simple query and returns the result as an assoc. array.
-     *
-     *  @param  string   A (simple)query.
-     *  @return array    A two dimensional assoc. array with the results.
+     * Perform a simple query and return results as array.
      */
-    public static function query(string $query): array
+    public static function query(string $query, array $params = []): mixed
     {
-        $result = [];
-        self::executeQuery(
-            $query,
-            true,
-            $result
-        );
+        $instance = self::getInstance();
 
-        return $result;
+        $retVal = [];
+
+        self::handleTableprefix($query);
+
+        try {
+            $statement = $instance->db_handle->prepare($query);
+            $statement->execute($params);
+            $result = $statement->get_result();
+
+            if (!$result)
+            {
+                return $statement->affected_rows;
+            }
+            
+            if ($result->num_rows > 0)
+            {
+                $retVal = $result->fetch_all(MYSQLI_ASSOC);
+            }
+
+            return $retVal;
+        } catch(Exception $error) {
+            self::logError($error->getMessage(), $query, $instance->db_handle, "[3]");
+            return false;
+        }
+    }
+
+    public static function fetchValue(string $query, array $params): mixed
+    {
+        $result = self::query($query, $params);
+        if (is_array($result))
+        {
+            if (isset($result[0]) && is_array($result[0]))
+            {
+                return array_shift($result[0]);
+            }
+            return $result[0] ?? null;
+        }
+        return null;
     }
 
     /**
-     * Update database entry with an given statement.
-     *
-     * @param string $what      Only accepted self::DO_UPDATE or self::DO_INSERT.
-     * @param string $table     Any valid tablename (with {TP} or {TABLENAME})
-     * @param array  $values    Assoc. array within the values.
-     * @param string $where     Opt. a WHERE as a string! (Ignored by INSERT)
-     * @return bool             True on success, false on faild.
+     * Update or insert database records.
      *
      * @throws InvalidArgumentException
      */
     public static function update(string $what, string $table, array $values, string|array $where = ""): bool
     {
-        if (is_null(self::$instance))
-        {
-            self::getInstance();
-        }
-        
-        // Handle the {TP} in the tablename
+        $instance = self::getInstance();
         self::handleTableprefix($table);
-        
-        // Is the tablename still valid?
         self::testTablename($table);
 
-        switch (strtolower($what))
-        {
-            case self::DO_UPDATE:
-                $query = "UPDATE `".$table."` SET ";
-                foreach ($values as $field => $value)
-                {
-                    $query .= "`" . $field . "`= ?, ";
-                }
-                $query = substr($query, 0, -2); // . (($where != "") ? " WHERE " . $where : "");
+        $query = match(strtolower($what)) {
+            self::DO_UPDATE => self::buildUpdateQuery($table, $values, $where),
+            self::DO_INSERT => self::buildInsertQuery($table, $values),
+            default => throw new InvalidArgumentException(
+                "[Subway!] Not correct job in " . __CLASS__ . " in " . __LINE__ . ". Passed: " . $what,
+                40067
+            ),
+        };
 
-                if (is_array($where))
-                {
-                    $result = self::buildWhereCondition($where);
-                    $query .= " WHERE ".$result['mysql'];
-                    foreach ($result['params'] as $key => $value)
-                    {
-                        $values[$key] = $value;
-                    }
-                } else {
-                    $query .= ($where != "") ? " WHERE " . $where : "";
-                }
-                break;
-
-            case self::DO_INSERT:
-                $keys = array_keys($values);
-                $query = "INSERT into `" . $table . "` (`";
-                $query .= implode("`,`", $keys) . "`) VALUES (";
-                $query .= substr(str_repeat("?, ", count($values)), 0, -2).")";
-                break;
-
-            default:
-                throw new InvalidArgumentException(
-                    "[Subway!] Not correct job in " . __CLASS__ . " in " . __LINE__ . ". Passed: " . $what,
-                    40067
-                );
-        }
-
-        $oTempHandle = self::$instance->db_handle;
-        
         try {
-            $oStatement = $oTempHandle->prepare($query);
-
-            $oStatement->execute(array_values($values));
-
+            $statement = $instance->db_handle->prepare($query['sql']);
+            $statement->execute(array_values($query['values']));
             return true;
         } catch(Exception $error) {
-            trigger_error(sprintf(self::STR_EXCEPTION . "[2]", $error->getMessage()));
-            trigger_error(sprintf(self::STR_EXCEPTION, mysqli_error($oTempHandle)));
-            trigger_error(sprintf(self::STR_STATEMENT, preg_replace('/\s+/', ' ', $query)));
-            self::$instance->set_error(sprintf(self::STR_EXCEPTION, mysqli_error($oTempHandle)));
+            self::logError($error->getMessage(), $query['sql'], $instance->db_handle, "[2]");
             return false;
         }
     }
 
     /**
-     * Drop the given table from the database.
-     *
-     * @param string $table
-     * @return bool
+     * Build UPDATE query with WHERE conditions.
+     */
+    private static function buildUpdateQuery(string $table, array &$values, string|array $where): array
+    {
+        $query = "UPDATE `" . $table . "` SET ";
+        $query .= implode(", ", array_map(fn($field) => "`$field` = ?", array_keys($values)));
+
+        if (is_array($where)) {
+            $result = self::buildWhereCondition($where);
+            $query .= " WHERE " . $result['mysql'];
+            $values = array_merge(array_values($values), $result['params']);
+        } elseif ($where !== "") {
+            $query .= " WHERE " . $where;
+        }
+
+        return ['sql' => $query, 'values' => $values];
+    }
+
+    /**
+     * Build INSERT query.
+     */
+    private static function buildInsertQuery(string $table, array $values): array
+    {
+        $keys = array_keys($values);
+        $query = "INSERT INTO `" . $table . "` (`" . implode("`,`", $keys) . "`) VALUES ("
+               . substr(str_repeat("?, ", count($values)), 0, -2) . ")";
+        
+        return ['sql' => $query, 'values' => $values];
+    }
+
+    /**
+     * Drop table from database.
      */
     public static function drop(string $table): bool
     {
-        // Handle {TP} in the tablename.
         self::handleTableprefix($table);
-        
-        // Is the tblename still valid? throw exception.
         self::testTablename($table);
-
-        self::query("DROP table `".$table."` IF EXISTS;");
-
+        self::query("DROP TABLE `" . $table . "` IF EXISTS");
         return true;
     }
 
     /**
-     * Is the given tablename valid? (injection)
+     * Validate table name to prevent SQL injection.
      *
-     * @param   string  $table  A given tablename.
-     * @return  bool
-     * @throws  InvalidArgumentException
+     * @throws InvalidArgumentException
      */
     public static function testTablename(string $table): bool
     {
-        if (!\preg_match('/^[\w]+$/i', $table))
-        {
+        if (!preg_match('/^[\w]+$/i', $table)) {
             throw new InvalidArgumentException(
                 "[Subway!] Invalid table name: " . $table,
                 40067
@@ -248,96 +207,88 @@ class Database
     }
 
     /**
-     * Handle some queries in an array.
-     *
-     * @param array $jobs
-     * @return void
+     * Execute multiple queries.
      */
     public static function handleJobs(array $jobs = []): void
     {
-        foreach ($jobs as $queryStr)
-        {
+        foreach ($jobs as $queryStr) {
             self::query($queryStr);
         }
     }
 
     /**
-     * Replaces {TP} in the given table name.
-     *
-     * @param  string   $tablename The tablemame as reference.
-     * @return void
+     * Replace {TP} and {TABLE_PREFIX} placeholders.
      */
     public static function handleTableprefix(string &$tablename): void
     {
-        $tablename = str_replace(
-            ['{TP}', '{TABLE_PREFIX}'],
-            TABLE_PREFIX,
-            $tablename
-        );
+        $tablename = str_replace(['{TP}', '{TABLE_PREFIX}'], TABLE_PREFIX, $tablename);
     }
 
     /**
-     * Make a (mySQL) string from an index array.
-     *
-     * @param  array  $fields   An assoc. array with the filednames.
-     * @param  string $prefix   An optional prefix.
-     *
-     * @return string
+     * Build MySQL field list with optional prefix.
      */
-    public static function prepareFields(array $fields = [], string|null $prefix = ""): string
+    public static function prepareFields(array $fields = [], ?string $prefix = null): string
     {
-        $prefixWithDot = ((empty($prefix) || (is_null($prefix))) ? "" : $prefix.".");
-        if (empty($fields))
-        {
-            return $prefixWithDot."*";
-        }
-
-        return $prefixWithDot . "`" . implode("`, " . $prefixWithDot . "`", $fields) . "`";
+        $prefixWithDot = ($prefix ? $prefix . "." : "");
+        return empty($fields)
+            ? $prefixWithDot . "*"
+            : $prefixWithDot . "`" . implode("`, " . $prefixWithDot . "`", $fields) . "`";
     }
 
+    /**
+     * Build WHERE conditions from nested array structure.
+     */
     public static function buildWhereCondition(array $values, int $deep = 0): array
     {
         $mySQLstr = "";
         $params = [];
-        foreach ($values as $term)
-        {
-            if (isset($term[0]))
-            {
+
+        foreach ($values as $term) {
+            if (isset($term[0])) {
                 $new = self::buildWhereCondition($term, $deep + 1);
                 $mySQLstr .= $new['mysql'];
-                foreach ($new['params'] as $v)
-                {
-                    $params[] = $v;
-                }
+                $params = array_merge($params, $new['params']);
                 continue;
             }
+
             $mySQLstr .= sprintf(
                 "%s `%s` %s ? ",
-                ($term['concat'] ?? "AND"),
+                $term['concat'] ?? "AND",
                 $term['field'],
-                ($term['compare'] ?? "=")
+                $term['compare'] ?? "="
             );
 
             $test = filter_var($term['value'], FILTER_VALIDATE_INT);
-            $params[] = $test ? $test : $term['value'];
+            $params[] = $test !== false ? $test : $term['value'];
         }
-        if ($deep == 0)
+
+        if ($deep === 0)
         {
             $mySQLstr = substr($mySQLstr, 4);
-        } else {
-            $s = substr($mySQLstr, 0, 3);
-            $s2 = substr($mySQLstr, 3);
-            $mySQLstr = $s . "(" . $s2 . ")";
+        } else
+        {
+            $mySQLstr = substr($mySQLstr, 0, 3) . "(" . substr($mySQLstr, 3) . ")";
         }
-        return [
-            "mysql"  => $mySQLstr,
-            "params" => $params
-        ];
+
+        return ["mysql" => $mySQLstr, "params" => $params];
     }
-    
-    // Avoid using "new" for a new instance.
-    protected function __construct()
+
+    /**
+     * Log database errors consistently.
+     */
+    private static function logError(string $message, string $query, object $handle, string $code): void
     {
-        // Nothing here
+        trigger_error(sprintf(self::STR_EXCEPTION . " " . $code, $message));
+        trigger_error(sprintf(self::STR_EXCEPTION, mysqli_error($handle)));
+        trigger_error(sprintf(self::STR_STATEMENT, preg_replace('/\s+/', ' ', $query)));
+        self::$instance->set_error(sprintf(self::STR_EXCEPTION, mysqli_error($handle)));
+    }
+
+    /**
+     * Protect the class of getting instance use within "new".
+     * Protect the constructor.
+     */
+    protected function __construct() {
+        // Nothing to do here.
     }
 }

@@ -36,5 +36,5 @@ WbAuto::AddDir(WB_PATH."/templates/");
  */
 if (!defined('TWIG_SHOW_MISSING_LANG_STRINGS'))
 {
-    define('TWIG_SHOW_MISSING_LANG_STRINGS', false);
+    define('TWIG_SHOW_MISSING_LANG_STRINGS', true);
 }
