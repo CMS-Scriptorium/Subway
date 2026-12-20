@@ -39,6 +39,14 @@ class Database
 
     /**
      * Execute a single MySQL query.
+     *
+     * @param string $aQuery        The query-string.
+     * @param bool   $bFetch        Fetch result, default is false!
+     * @param array  $aStorage      Array storage for the result. Will be overwritten!
+     * @param bool   $bFetchAll     Fetch all results or the first one? Default is true!
+     *
+     * @return int   Number of affected tables.
+     *
      */
     public static function executeQuery(
         string $aQuery = "",
@@ -73,6 +81,12 @@ class Database
 
     /**
      * Perform a simple query and return results as array.
+     *
+     * @param string $query     A valid query string.
+     * @param array  $params    Optional indexed array with the params.
+     *
+     * @return mixed    False if failed, array with the results.
+     *
      */
     public static function query(string $query, array $params = []): mixed
     {
@@ -104,6 +118,13 @@ class Database
         }
     }
 
+    /**
+     * Get a value from a given query. Similar to "getOne".
+     *
+     * @param string $query
+     * @param array  $params
+     * @return mixed
+     */
     public static function fetchValue(string $query, array $params): mixed
     {
         $result = self::query($query, $params);
@@ -120,6 +141,12 @@ class Database
 
     /**
      * Update or insert database records.
+     *
+     * @param string $what          Update or insert.
+     * @param string $table         The tablename.
+     * @param array $values         The values as assocc array.
+     * @param string|array $where   The 'where' condition.
+     * @return bool
      *
      * @throws InvalidArgumentException
      */
@@ -150,6 +177,11 @@ class Database
 
     /**
      * Build UPDATE query with WHERE conditions.
+     *
+     * @param string       $table
+     * @param array        $values
+     * @param string|array $where
+     * @return array
      */
     private static function buildUpdateQuery(string $table, array &$values, string|array $where): array
     {
