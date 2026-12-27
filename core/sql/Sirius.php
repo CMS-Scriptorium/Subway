@@ -21,6 +21,9 @@ namespace Subway\core\sql;
  * See: https://www.sqlite.org/docs.html
  */
 use SQLite3;
+use InvalidArgumentException;
+use SQLite3Result;
+use SQLite3Stmt;
 
 class Sirius extends SQLite3
 {
@@ -48,45 +51,50 @@ class Sirius extends SQLite3
      */
     public function fetchAll(string $query, array $params = []): array
     {
+        try {
+            $stmt = @$this->prepare($query);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        if (!$stmt instanceof SQLite3Stmt) {
+            return [];
+        }
+
+        $keys = array_keys($params);
+        foreach (array_values($params) as $position => $value) {
+            $key = $keys[$position];
+
+            if (is_int($key)) {
+                $parameter = $position + 1;
+            } else {
+                $parameter = str_starts_with($key, ':') || str_starts_with($key, '@') || str_starts_with($key, '$')
+                    ? $key
+                    : ':' . $key;
+            }
+
+            $stmt->bindValue(
+                $parameter,
+                $value,
+                $this->getSqliteType($value)
+            );
+        }
+
+        try {
+            $result = @$stmt->execute();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        if (!$result instanceof SQLite3Result) {
+            return [];
+        }
+
         $retVal = [];
-
-        $stmt = $this->prepare($query);
-
-        if (!$stmt)
-        {
-            echo sprintf(
-                "Sirius - Error (sqlite3) [%d]: %s",
-                $this->lastErrorCode(),
-                $this->lastErrorMsg()
-            );
-
-            return $retVal;
+        while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+            $retVal[] = $row;
         }
-        $numOfparams = $stmt->paramCount();
-        if (!is_null($numOfparams))
-        {
-            foreach ($params as $key =>$value)
-            {
-                $stmt->bindValue(':'.$key, $value, SQLITE3_TEXT);
-            }
-        }
-        $result = $stmt->execute();
-        
-        $lastErrorCode = $this->lastErrorCode();
-        if ($lastErrorCode == 0)
-        {
-            while ($row = $result->fetchArray(SQLITE3_ASSOC))
-            {
-                $retVal[] = $row;
-            }
-        } else
-        {
-            echo sprintf(
-                    "Sirius - Error (sqlite3) [%d]: %s",
-                    $lastErrorCode,
-                    $this->lastErrorMsg()
-            );
-        }
+
         return $retVal;
     }
 
@@ -98,7 +106,12 @@ class Sirius extends SQLite3
     public function listTables(): array
     {
         $retVal = [];
-        $result = $this->fetchAll("SELECT name FROM sqlite_master WHERE type='table' AND `name` <> 'sqlite_sequence'");
+        $result = $this->fetchAll(
+            "SELECT name FROM sqlite_master
+             WHERE type = 'table' AND name <> :excluded
+             ORDER BY name",
+            ['excluded' => 'sqlite_sequence']
+        );
         foreach ($result as $temp)
         {
             $retVal[] = $temp['name'];
@@ -114,7 +127,8 @@ class Sirius extends SQLite3
      */
     public function getTableInfo(string $tablename): array
     {
-        return $this->fetchAll("PRAGMA table_info('" . $tablename . "')");
+        $quotedTableName = '"' . str_replace('"', '""', $tablename) . '"';
+        return $this->fetchAll('PRAGMA table_info(' . $quotedTableName . ')');
     }
 
     /**
@@ -125,5 +139,21 @@ class Sirius extends SQLite3
     public function lastInsertID(): int
     {
         return $this->lastInsertRowID();
+    }
+
+    /**
+     * Resolve a PHP value to its corresponding SQLite3 binding type.
+     */
+    private function getSqliteType(mixed $value): int
+    {
+        return match (true) {
+            $value === null => SQLITE3_NULL,
+            is_int($value) || is_bool($value) => SQLITE3_INTEGER,
+            is_float($value) => SQLITE3_FLOAT,
+            is_string($value) => SQLITE3_TEXT,
+            default => throw new InvalidArgumentException(
+                'Unsupported SQLite3 parameter type: ' . get_debug_type($value)
+            ),
+        };
     }
 }
