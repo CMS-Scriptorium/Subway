@@ -42,7 +42,7 @@ class Sirius extends SQLite3
     }
 
     /**
-     * 
+     *
      * @param string $query
      * @return array
      */
@@ -92,7 +92,7 @@ class Sirius extends SQLite3
 
     /**
      * Get an indexed list of the tablenames (without the 'sqlite_sequence').
-     * 
+     *
      * @return array
      */
     public function listTables(): array
@@ -114,9 +114,7 @@ class Sirius extends SQLite3
      */
     public function getTableInfo(string $tablename): array
     {
-        $result = $this->fetchAll("PRAGMA table_info('" . $tablename . "')");
-
-        return $result;
+        return $this->fetchAll("PRAGMA table_info('" . $tablename . "')");
     }
 
     /**
