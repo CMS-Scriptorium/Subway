@@ -52,22 +52,25 @@ class Sirius extends SQLite3
     public function fetchAll(string $query, array $params = []): array
     {
         try {
-            $stmt = @$this->prepare($query);
+            $stmt = $this->prepare($query);
         } catch (\Throwable) {
-            return [];
+            return []; // 1
         }
 
         if (!$stmt instanceof SQLite3Stmt) {
-            return [];
+            return []; // 2
         }
 
         $keys = array_keys($params);
-        foreach (array_values($params) as $position => $value) {
+        foreach (array_values($params) as $position => $value)
+        {
             $key = $keys[$position];
 
-            if (is_int($key)) {
+            if (is_int($key))
+            {
                 $parameter = $position + 1;
-            } else {
+            } else
+            {
                 $parameter = str_starts_with($key, ':') || str_starts_with($key, '@') || str_starts_with($key, '$')
                     ? $key
                     : ':' . $key;
@@ -81,21 +84,23 @@ class Sirius extends SQLite3
         }
 
         try {
-            $result = @$stmt->execute();
+            $result = $stmt->execute();
         } catch (\Throwable) {
-            return [];
+            return []; // 3
         }
 
-        if (!$result instanceof SQLite3Result) {
-            return [];
+        if (!$result instanceof SQLite3Result)
+        {
+            return []; // 4
         }
 
         $retVal = [];
-        while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+        while ($row = $result->fetchArray(SQLITE3_ASSOC))
+        {
             $retVal[] = $row;
         }
 
-        return $retVal;
+        return $retVal; // 5
     }
 
     /**
