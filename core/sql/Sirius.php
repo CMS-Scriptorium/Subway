@@ -57,8 +57,14 @@ class Sirius extends SQLite3
             return []; // 1
         }
 
-        if (!$stmt instanceof SQLite3Stmt) {
-            return []; // 2
+        if (!$stmt instanceof SQLite3Stmt)
+        {
+            echo sprintf(
+                "[Sirius] Error while prepare [%d]: %s .",
+                $this->lastErrorCode(),
+                $this->lastErrorMsg()
+            );
+            die();
         }
 
         $keys = array_keys($params);
