@@ -51,55 +51,51 @@ class Sirius extends SQLite3
      */
     public function fetchAll(string $query, array $params = []): array
     {
-        $retVal = [];
-
-        try
-        {
+        try {
             $stmt = $this->prepare($query);
-        } catch (\Throwable)
-        {
-            return $retVal; // 1
+        } catch (\Throwable) {
+            return []; // 1
         }
 
-        if ($stmt instanceof SQLite3Stmt)
+        if (!$stmt instanceof SQLite3Stmt) {
+            return []; // 2
+        }
+
+        $keys = array_keys($params);
+        foreach (array_values($params) as $position => $value)
         {
+            $key = $keys[$position];
 
-            $keys = array_keys($params);
-            foreach (array_values($params) as $position => $value)
+            if (is_int($key))
             {
-                $key = $keys[$position];
-
-                if (is_int($key))
-                {
-                    $parameter = $position + 1;
-                } else
-                {
-                    $parameter = str_starts_with($key, ':') || str_starts_with($key, '@') || str_starts_with($key, '$') ? $key : ':' . $key;
-                }
-
-                $stmt->bindValue(
-                        $parameter,
-                        $value,
-                        $this->getSqliteType($value)
-                );
+                $parameter = $position + 1;
+            } else
+            {
+                $parameter = self::testKey($key) ? $key : ':' . $key;
             }
 
-            try
-            {
-                $result = $stmt->execute();
-            } catch (\Throwable)
-            {
-                return $retVal; // 3
-            }
+            $stmt->bindValue(
+                $parameter,
+                $value,
+                $this->getSqliteType($value)
+            );
+        }
 
-            if ($result instanceof SQLite3Result)
+        try {
+            $result = $stmt->execute();
+        } catch (\Throwable) {
+            return []; // 3
+        }
+
+        $retVal = [];
+        if ($result instanceof SQLite3Result)
+        {
+            while ($row = $result->fetchArray(SQLITE3_ASSOC))
             {
-                while ($row = $result->fetchArray(SQLITE3_ASSOC))
-                {
-                    $retVal[] = $row;
-                }
+                $retVal[] = $row;
             }
         }
+
         return $retVal; // 4
     }
 
@@ -205,6 +201,19 @@ class Sirius extends SQLite3
         $this->query($query);
 
         return true;
+    }
+
+    static public function testKey(string $key): bool
+    {
+        $lookUp = [':','@','$'];
+        foreach ($lookUp as $term)
+        {
+            if (str_starts_with($key, $term))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
