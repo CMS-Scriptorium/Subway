@@ -203,7 +203,7 @@ class Sirius extends SQLite3
         return true;
     }
 
-    static public function testKey(string $key): bool
+    public static function testKey(string $key): bool
     {
         $lookUp = [':','@','$'];
         foreach ($lookUp as $term)
