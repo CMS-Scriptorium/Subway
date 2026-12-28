@@ -22,7 +22,6 @@ namespace Subway\core\sql;
  */
 use SQLite3;
 use InvalidArgumentException;
-use RuntimeException;
 use SQLite3Result;
 use SQLite3Stmt;
 
@@ -95,20 +94,15 @@ class Sirius extends SQLite3
             }
 
             try {
-                if ($result->numColumns() === 0) {
-                    return [];
-                }
-
-                $rows = [];
-                while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
-                    $rows[] = $row;
-                }
-
-                return $rows;
+                return self::getRows($result);
             } finally {
                 $result->finalize();
             }
-        } finally {
+        }
+        catch(SiriusExecutionException $e){
+            echo $e;
+        }
+        finally {
             if (method_exists($stmt, 'close')) {
                 $stmt->close();
             }
@@ -245,6 +239,19 @@ class Sirius extends SQLite3
             }
         }
         return false;
+    }
+
+    public static function getRows(SQLite3Result $result): array
+    {
+        $rows = [];
+        if ($result->numColumns() === 0) {
+            return $rows;
+        }
+
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = $row;
+        }
+        return $rows;
     }
 
     /**

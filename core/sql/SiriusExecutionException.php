@@ -20,6 +20,7 @@ final class SiriusExecutionException extends \RuntimeException
     #[\Override]
     public function __toString()
     {
+        echo "__call__";
         echo $this->getMessage();
     }
 }
