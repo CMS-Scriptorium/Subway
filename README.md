@@ -17,7 +17,7 @@ for additional code for [WBCE][1].
 - [ ] *Pages*
 - [ ] *Request*  
 - [ ] *System*
-- [ ] *sql/Database*
+- [X] [sql/Sirius](/doc/README_Sirius.md)
 - [ ] *tools/Data*
 - [X] [hash/RandomString](/doc/README_RandomString.md)
 - [X] [template/TwigBox](/doc/README_TwigBox.md) !
