@@ -89,18 +89,16 @@ class Sirius extends SQLite3
             return []; // 3
         }
 
-        if (!$result instanceof SQLite3Result)
-        {
-            return []; // 4
-        }
-
         $retVal = [];
-        while ($row = $result->fetchArray(SQLITE3_ASSOC))
+        if ($result instanceof SQLite3Result)
         {
-            $retVal[] = $row;
+            while ($row = $result->fetchArray(SQLITE3_ASSOC))
+            {
+                $retVal[] = $row;
+            }
         }
 
-        return $retVal; // 5
+        return $retVal; // 4
     }
 
     /**
@@ -144,6 +142,66 @@ class Sirius extends SQLite3
     public function lastInsertID(): int
     {
         return $this->lastInsertRowID();
+    }
+
+    /**
+     * Insert a row.
+     *
+     * @param string    $table  A valid tablename.
+     * @param array     $values An asssoc array with the values to insert.
+     * @return bool     At this time always true.
+     */
+    public function insert(string $table, array $values): bool
+    {
+        $keys = array_keys($values);
+        $query = "INSERT INTO `" . $table . "` (`" 
+            . implode("`, `", $keys) . "`) VALUES (:"
+            . implode(", :", $keys) . ");";
+
+        $this->fetchAll($query, $values);
+
+        return true;
+    }
+
+    /**
+     * Update a row.
+     *
+     * @param string    $table
+     * @param array     $values
+     * @param string    $where
+     * @return bool
+     */
+    public function update(string $table, array $values, string $where = ""): bool
+    {
+        $query = "UPDATE `" . $table . "` SET ";
+        $query .= implode(", ", array_map(fn($field) => "`" . $field . "` = :" . $field, array_keys($values)));
+        
+        if (!empty($where))
+        {
+            $query .= " WHERE " . $where;
+        }
+
+        $this->fetchAll($query, $values);
+        
+        return true;
+    }
+
+    /**
+     * 
+     * @param string $table
+     * @param string $where
+     * @return bool
+     */
+    public function delete(string $table, string $where = ""): bool
+    {
+        $query = "DELETE FROM `".$table."`";
+        if (!empty($where))
+        {
+            $query .= " WHERE ".$where;
+        }
+        $this->query($query);
+
+        return true;
     }
 
     /**
