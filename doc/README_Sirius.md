@@ -63,7 +63,19 @@ $rows = $db->fetchAll(
 
 Supported parameter values are `null`, booleans, integers, floats, and strings. They are bound using the corresponding SQLite3 type; booleans are stored as integers. Unsupported PHP values (such as arrays or objects) raise `InvalidArgumentException`.
 
-`fetchAll()` returns `[]` when a successful statement produces no rows (or no result set). Preparation, binding, and execution failures throw `RuntimeException`; unsupported PHP parameter types throw `InvalidArgumentException`.
+`fetchAll()` returns `[]` when a successful statement produces no rows (or no result set). Preparation and binding failures throw `RuntimeException`; execution failures throw `SiriusExecutionException`, a subtype of `RuntimeException`. Unsupported PHP parameter types throw `InvalidArgumentException`.
+
+Catch execution failures specifically when needed:
+
+```php
+use Subway\core\sql\SiriusExecutionException;
+
+try {
+    $db->fetchAll('INSERT INTO notes (title) VALUES (:title)', ['title' => 'Draft']);
+} catch (SiriusExecutionException $error) {
+    // Handle a statement that could not be executed.
+}
+```
 
 ## Other Sirius methods
 

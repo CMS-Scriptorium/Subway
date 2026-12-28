@@ -83,7 +83,7 @@ class Sirius extends SQLite3
 
             $result = @$stmt->execute();
             if ($result === false) {
-                throw new RuntimeException(sprintf(
+                throw new SiriusExecutionException(sprintf(
                     "[Sirius] Unable to execute statement [%d]: %s",
                     $this->lastErrorCode(),
                     $this->lastErrorMsg()

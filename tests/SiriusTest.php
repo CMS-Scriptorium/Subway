@@ -6,8 +6,10 @@ namespace Subway\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Subway\core\sql\Sirius;
+use Subway\core\sql\SiriusExecutionException;
 
 require_once __DIR__ . '/../core/sql/Sirius.php';
+require_once __DIR__ . '/../core/sql/SiriusExecutionException.php';
 
 class SiriusTest extends TestCase
 {
@@ -90,6 +92,15 @@ class SiriusTest extends TestCase
         } catch (\RuntimeException $error) {
             $this->assertStringContainsString('Unable to prepare statement', $error->getMessage());
         }
+    }
+
+    public function testFetchAllThrowsSiriusExecutionExceptionWhenExecutionFails(): void
+    {
+        $this->db->exec('CREATE TABLE items (id INTEGER PRIMARY KEY)');
+        $this->db->exec('INSERT INTO items (id) VALUES (1)');
+
+        $this->expectException(SiriusExecutionException::class);
+        $this->db->fetchAll('INSERT INTO items (id) VALUES (1)');
     }
 
     public function testFetchAllReturnsEmptyArrayWhenQueryHasNoRows(): void
