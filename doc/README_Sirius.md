@@ -63,7 +63,7 @@ $rows = $db->fetchAll(
 
 Supported parameter values are `null`, booleans, integers, floats, and strings. They are bound using the corresponding SQLite3 type; booleans are stored as integers. Unsupported PHP values (such as arrays or objects) raise `InvalidArgumentException`.
 
-`fetchAll()` returns `[]` both when a query has no rows and when preparing or executing it fails. Callers therefore cannot distinguish those cases from the return value alone. Errors raised while binding parameters, including unsupported value types, are not converted to an empty result.
+`fetchAll()` returns `[]` when a successful statement produces no rows (or no result set). Preparation, binding, and execution failures throw `RuntimeException`; unsupported PHP parameter types throw `InvalidArgumentException`.
 
 ## Other Sirius methods
 

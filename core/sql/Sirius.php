@@ -22,6 +22,7 @@ namespace Subway\core\sql;
  */
 use SQLite3;
 use InvalidArgumentException;
+use RuntimeException;
 use SQLite3Result;
 use SQLite3Stmt;
 
@@ -51,58 +52,67 @@ class Sirius extends SQLite3
      */
     public function fetchAll(string $query, array $params = []): array
     {
-        try {
-            $stmt = $this->prepare($query);
-        } catch (\Throwable) {
-            return []; // 1
-        }
-
+        $stmt = @$this->prepare($query);
         if (!$stmt instanceof SQLite3Stmt)
         {
-            echo sprintf(
-                "[Sirius] Error while prepare [%d]: %s .",
+            throw new RuntimeException(sprintf(
+                "[Sirius] Unable to prepare statement [%d]: %s",
                 $this->lastErrorCode(),
                 $this->lastErrorMsg()
-            );
-            die();
-        }
-
-        $keys = array_keys($params);
-        foreach (array_values($params) as $position => $value)
-        {
-            $key = $keys[$position];
-
-            if (is_int($key))
-            {
-                $parameter = $position + 1;
-            } else
-            {
-                $parameter = self::testKey($key) ? $key : ':' . $key;
-            }
-
-            $stmt->bindValue(
-                $parameter,
-                $value,
-                $this->getSqliteType($value)
-            );
+            ));
         }
 
         try {
-            $result = $stmt->execute();
-        } catch (\Throwable) {
-            return []; // 3
-        }
+            $position = 1;
+            foreach ($params as $key => $value) {
+                $parameter = is_int($key)
+                    ? $position
+                    : (self::testKey($key) ? $key : ':' . $key);
 
-        $retVal = [];
-        if ($result instanceof SQLite3Result)
-        {
-            while ($row = $result->fetchArray(SQLITE3_ASSOC))
-            {
-                $retVal[] = $row;
+                if (!@$stmt->bindValue($parameter, $value, $this->getSqliteType($value))) {
+                    throw new RuntimeException(sprintf(
+                        "[Sirius] Unable to bind parameter [%s] [%d]: %s",
+                        (string) $parameter,
+                        $this->lastErrorCode(),
+                        $this->lastErrorMsg()
+                    ));
+                }
+
+                $position++;
+            }
+
+            $result = @$stmt->execute();
+            if ($result === false) {
+                throw new RuntimeException(sprintf(
+                    "[Sirius] Unable to execute statement [%d]: %s",
+                    $this->lastErrorCode(),
+                    $this->lastErrorMsg()
+                ));
+            }
+
+            if (!$result instanceof SQLite3Result) {
+                return [];
+            }
+
+            try {
+                if ($result->numColumns() === 0) {
+                    return [];
+                }
+
+                $rows = [];
+                while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+                    $rows[] = $row;
+                }
+
+                return $rows;
+            } finally {
+                $result->finalize();
+            }
+        } finally {
+            if (method_exists($stmt, 'close')) {
+                $stmt->close();
             }
         }
-
-        return $retVal; // 4
     }
 
     /**

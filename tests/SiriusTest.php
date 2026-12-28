@@ -82,8 +82,28 @@ class SiriusTest extends TestCase
         $this->assertSame('value', $rows[0]['name']);
     }
 
-    public function testFetchAllReturnsEmptyArrayForInvalidQuery(): void
+    public function testFetchAllThrowsForInvalidQuery(): void
     {
-        $this->assertSame([], $this->db->fetchAll('SELECT * FROM missing_table'));
+        try {
+            $this->db->fetchAll('SELECT * FROM missing_table');
+            $this->fail('Expected invalid SQL to throw.');
+        } catch (\RuntimeException $error) {
+            $this->assertStringContainsString('Unable to prepare statement', $error->getMessage());
+        }
+    }
+
+    public function testFetchAllReturnsEmptyArrayWhenQueryHasNoRows(): void
+    {
+        $this->db->exec('CREATE TABLE items (id INTEGER)');
+
+        $this->assertSame([], $this->db->fetchAll('SELECT id FROM items'));
+    }
+
+    public function testFetchAllDoesNotRepeatStatementsWithoutResultColumns(): void
+    {
+        $this->db->exec('CREATE TABLE items (id INTEGER)');
+
+        $this->assertSame([], $this->db->fetchAll('INSERT INTO items (id) VALUES (1)'));
+        $this->assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM items'));
     }
 }
