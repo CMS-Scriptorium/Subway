@@ -52,10 +52,10 @@ class Sirius extends SQLite3
      */
     public function fetchAll(string $query, array $params = []): array
     {
-        $stmt = @$this->prepare($query);
+        $stmt = $this->prepare($query);
         if (!$stmt instanceof SQLite3Stmt)
         {
-            throw new RuntimeException(sprintf(
+            throw new SiriusExecutionException(sprintf(
                 "[Sirius] Unable to prepare statement [%d]: %s",
                 $this->lastErrorCode(),
                 $this->lastErrorMsg()
@@ -69,8 +69,8 @@ class Sirius extends SQLite3
                     ? $position
                     : (self::testKey($key) ? $key : ':' . $key);
 
-                if (!@$stmt->bindValue($parameter, $value, $this->getSqliteType($value))) {
-                    throw new RuntimeException(sprintf(
+                if (!$stmt->bindValue($parameter, $value, $this->getSqliteType($value))) {
+                    throw new SiriusExecutionException(sprintf(
                         "[Sirius] Unable to bind parameter [%s] [%d]: %s",
                         (string) $parameter,
                         $this->lastErrorCode(),
@@ -81,7 +81,7 @@ class Sirius extends SQLite3
                 $position++;
             }
 
-            $result = @$stmt->execute();
+            $result = $stmt->execute();
             if ($result === false) {
                 throw new SiriusExecutionException(sprintf(
                     "[Sirius] Unable to execute statement [%d]: %s",
