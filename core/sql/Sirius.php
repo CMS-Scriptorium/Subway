@@ -219,11 +219,21 @@ class Sirius extends SQLite3
         return true;
     }
 
+    /**
+     * Part 1.1
+     * @param string $key
+     * @return string
+     */
     public static function prepareKey(string $key): string
     {
-        return (self::testKey($key) ? $key : ':' . $key);
+        return self::testKey($key) ? $key : ':' . $key;
     }
 
+    /**
+     * Part 1.2
+     * @param string $key
+     * @return bool
+     */
     public static function testKey(string $key): bool
     {
         $lookUp = [':','@','$'];
