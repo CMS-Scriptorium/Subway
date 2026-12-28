@@ -67,7 +67,7 @@ class Sirius extends SQLite3
             foreach ($params as $key => $value) {
                 $parameter = is_int($key)
                     ? $position
-                    : (self::testKey($key) ? $key : ':' . $key);
+                    : self::prepareKey($key);
 
                 if (!$stmt->bindValue($parameter, $value, $this->getSqliteType($value))) {
                     throw new SiriusExecutionException(sprintf(
@@ -217,6 +217,11 @@ class Sirius extends SQLite3
         $this->query($query);
 
         return true;
+    }
+
+    public static function prepareKey(string $key): string
+    {
+        return (self::testKey($key) ? $key : ':' . $key);
     }
 
     public static function testKey(string $key): bool
