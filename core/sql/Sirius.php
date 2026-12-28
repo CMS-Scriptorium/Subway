@@ -154,7 +154,7 @@ class Sirius extends SQLite3
     public function insert(string $table, array $values): bool
     {
         $keys = array_keys($values);
-        $query = "INSERT INTO `" . $table . "` (`" 
+        $query = "INSERT INTO `" . $table . "` (`"
             . implode("`, `", $keys) . "`) VALUES (:"
             . implode(", :", $keys) . ");";
 
@@ -187,7 +187,8 @@ class Sirius extends SQLite3
     }
 
     /**
-     * 
+     * Delete a row.
+     *
      * @param string $table
      * @param string $where
      * @return bool
