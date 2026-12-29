@@ -15,7 +15,7 @@ for additional code for [WBCE][1].
 - [X] [ArrayStep](/doc/README_ArrayStep.md)  
 - [ ] *Date*  
 - [ ] *Pages*
-- [ ] *Request*  
+- [X] [Request](/doc/README_Request.md)
 - [ ] *System*
 - [X] [sql/Sirius](/doc/README_Sirius.md)
 - [X] [tools/Data](/doc/README_Data.md)
